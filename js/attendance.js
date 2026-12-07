@@ -8,7 +8,7 @@
 
 window.AttendanceModule = {
   currentCategory: 'namaz', // 'namaz', 'namaz_rapor', 'yatak', 'okul_donusu'
-  currentDate: new Date().toISOString().split('T')[0],
+  currentDate: (window.Store && typeof window.Store.getTodayDate === 'function') ? window.Store.getTodayDate() : new Date().toISOString().split('T')[0],
   currentPrayer: 'Sabah',
   selectedClasses: [], // Boş ise 'Tüm Sınıflar'
   currentHoca: 'ALL',
@@ -19,7 +19,7 @@ window.AttendanceModule = {
 
   // Rapor Parametreleri
   reportPeriod: 'haftalik', // 'haftalik' | 'aylik'
-  reportDate: new Date().toISOString().split('T')[0],
+  reportDate: (window.Store && typeof window.Store.getTodayDate === 'function') ? window.Store.getTodayDate() : new Date().toISOString().split('T')[0],
   reportModalStudentId: null,
 
   categories: [
@@ -174,11 +174,6 @@ window.AttendanceModule = {
 
   getDefaultStatus(student = null) {
     if (this.currentCategory === 'namaz') {
-      if (student && window.Store && typeof window.Store.isStudentAtSchoolSlot === 'function') {
-        if (window.Store.isStudentAtSchoolSlot(student, this.currentDate, this.currentPrayer)) {
-          return 'OKULDA';
-        }
-      }
       return 'VAR';
     }
     if (this.currentCategory === 'yatak') return 'IYI';
@@ -195,28 +190,10 @@ window.AttendanceModule = {
 
     existing.forEach(rec => {
       let normalized = window.Store.normalizeStatusCode ? window.Store.normalizeStatusCode(rec.status) : rec.status;
-      if (this.currentCategory === 'namaz' && (this.currentPrayer === 'Öğle' || this.currentPrayer === 'İkindi') && window.Store && typeof window.Store.isStudentAtSchoolSlot === 'function') {
-        if (window.Store.isStudentAtSchoolSlot(rec.studentId, this.currentDate, this.currentPrayer) && normalized !== 'VAR') {
-          normalized = 'OKULDA';
-        }
-      }
       this.draftAttendance[rec.studentId] = {
         status: normalized
       };
     });
-
-    // Hafta içi Öğle veya İkindi vakitlerinde okulda olan sınıfların öğrencilerine otomatik 'OKULDA' ata
-    if (this.currentCategory === 'namaz' && (this.currentPrayer === 'Öğle' || this.currentPrayer === 'İkindi') && window.Store && typeof window.Store.isStudentAtSchoolSlot === 'function') {
-      const allStudents = window.Store.getStudents ? window.Store.getStudents() : [];
-      allStudents.forEach(s => {
-        if (window.Store.isStudentAtSchoolSlot(s, this.currentDate, this.currentPrayer)) {
-          const cur = this.draftAttendance[s.id] ? this.draftAttendance[s.id].status : null;
-          if (!cur || cur !== 'VAR') {
-            this.draftAttendance[s.id] = { status: 'OKULDA' };
-          }
-        }
-      });
-    }
   },
 
   // Butona dokunulduğunda ANINDA OTOMATİK KAYIT
@@ -228,32 +205,38 @@ window.AttendanceModule = {
 
     let finalStatusCode = statusCode;
 
-    // Namaz yoklamasında "Geç" ve "Takkesiz" aynı anda seçilebilir
+    // Namaz yoklamasında hem "Var + Takkesiz" hem de "Geç + Takkesiz" aynı anda seçilebilir
     if (this.currentCategory === 'namaz') {
       const current = window.Store.normalizeStatusCode(this.draftAttendance[studentId].status || 'VAR');
 
-      if (statusCode === 'GEC') {
+      if (statusCode === 'VAR') {
+        if (current === 'TAKKESIZ' || current === 'GEC_TAKKESIZ') {
+          finalStatusCode = 'TAKKESIZ'; // Takkesiz seçiliyken Var'a basıldığında hem Var hem Takkesiz aktif kalır!
+        } else {
+          finalStatusCode = 'VAR';
+        }
+      } else if (statusCode === 'GEC') {
         if (current === 'TAKKESIZ') {
-          finalStatusCode = 'GEC_TAKKESIZ'; // Takkesiz vardı, geç de eklendi -> Her ikisi aktif!
+          finalStatusCode = 'GEC_TAKKESIZ'; // Takkesiz vardı, geç de eklendi -> Geç + Takkesiz aktif!
         } else if (current === 'GEC_TAKKESIZ') {
-          finalStatusCode = 'TAKKESIZ'; // Geç kaldırıldı, sadece takkesiz kaldı
+          finalStatusCode = 'TAKKESIZ'; // Geç kaldırıldı, Var + Takkesiz kaldı
         } else if (current === 'GEC') {
-          finalStatusCode = 'VAR'; // Tekrar basıldığında normale döner
+          finalStatusCode = 'VAR'; // Tekrar basıldığında normale (Var) döner
         } else {
           finalStatusCode = 'GEC';
         }
       } else if (statusCode === 'TAKKESIZ') {
         if (current === 'GEC') {
-          finalStatusCode = 'GEC_TAKKESIZ'; // Geç vardı, takkesiz de eklendi -> Her ikisi aktif!
+          finalStatusCode = 'GEC_TAKKESIZ'; // Geç vardı, takkesiz de eklendi -> Geç + Takkesiz aktif!
         } else if (current === 'GEC_TAKKESIZ') {
           finalStatusCode = 'GEC'; // Takkesiz kaldırıldı, sadece geç kaldı
         } else if (current === 'TAKKESIZ') {
-          finalStatusCode = 'VAR'; // Tekrar basıldığında normale döner
+          finalStatusCode = 'VAR'; // Tekrar basıldığında takkesiz kaldırılır, sadece Var kalır
         } else {
-          finalStatusCode = 'TAKKESIZ';
+          finalStatusCode = 'TAKKESIZ'; // Var + Takkesiz her ikisi birden aktif!
         }
       } else {
-        // 'VAR', 'YOK', 'IZINLI' basıldığında direkt o durum atanır
+        // 'YOK', 'IZINLI', 'OKULDA' basıldığında direkt o durum atanır
         finalStatusCode = statusCode;
       }
     }
@@ -295,10 +278,7 @@ window.AttendanceModule = {
     const records = allStudents.map(s => {
       const defaultStatus = this.getDefaultStatus(s);
       const draft = this.draftAttendance[s.id];
-      let status = draft ? draft.status : defaultStatus;
-      if (this.currentCategory === 'namaz' && window.Store && typeof window.Store.isStudentAtSchoolSlot === 'function' && window.Store.isStudentAtSchoolSlot(s, this.currentDate, this.currentPrayer)) {
-        if (status !== 'VAR') status = 'OKULDA';
-      }
+      const status = draft ? draft.status : defaultStatus;
       this.draftAttendance[s.id] = { status };
       return {
         studentId: s.id,
@@ -500,7 +480,7 @@ window.AttendanceModule = {
           return status === 'YOK';
         }
         if (this.statusFilter === 'VAR') {
-          return status === 'VAR';
+          return status === 'VAR' || status === 'TAKKESIZ';
         }
         if (this.statusFilter === 'GEC') {
           return status === 'GEC' || status === 'GEC_TAKKESIZ';
@@ -1302,6 +1282,9 @@ window.AttendanceModule = {
         gecTakkesizCount++;
         counts['GEC'] = (counts['GEC'] || 0) + 1;
         counts['TAKKESIZ'] = (counts['TAKKESIZ'] || 0) + 1;
+      } else if (status === 'TAKKESIZ' && this.currentCategory === 'namaz') {
+        counts['VAR'] = (counts['VAR'] || 0) + 1;
+        counts['TAKKESIZ'] = (counts['TAKKESIZ'] || 0) + 1;
       } else if (counts[status] !== undefined) {
         counts[status]++;
       } else {
@@ -1453,6 +1436,11 @@ window.AttendanceModule = {
                   <span>🎒</span> <span>GELMEDİ</span>
                 </span>
               ` : ''}
+              ${this.currentCategory === 'namaz' && currentStatus === 'TAKKESIZ' ? `
+                <span class="px-2 py-0.5 rounded-md bg-purple-100 text-purple-900 border border-purple-300 font-black text-[10px] shrink-0 flex items-center gap-1 shadow-2xs">
+                  <span>✓</span> <span>Var + Takkesiz</span>
+                </span>
+              ` : ''}
               ${this.currentCategory === 'namaz' && currentStatus === 'GEC_TAKKESIZ' ? `
                 <span class="px-2 py-0.5 rounded-md bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300 font-black text-[10px] shrink-0 flex items-center gap-1 shadow-2xs">
                   <span>⚡</span> <span>Geç + Takkesiz</span>
@@ -1484,7 +1472,9 @@ window.AttendanceModule = {
             ${currentStatuses.map(st => {
               let isSelected = false;
               if (this.currentCategory === 'namaz') {
-                if (st.code === 'GEC') {
+                if (st.code === 'VAR') {
+                  isSelected = (currentStatus === 'VAR' || currentStatus === 'TAKKESIZ');
+                } else if (st.code === 'GEC') {
                   isSelected = (currentStatus === 'GEC' || currentStatus === 'GEC_TAKKESIZ');
                 } else if (st.code === 'TAKKESIZ') {
                   isSelected = (currentStatus === 'TAKKESIZ' || currentStatus === 'GEC_TAKKESIZ');

@@ -85,34 +85,79 @@ window.App = {
         } else if (this.activeTab === 'izin_cikis' && window.LeaveTrackerModule) {
           window.LeaveTrackerModule.renderView();
         } else if (this.activeTab === 'yoklama' && window.AttendanceModule) {
-          window.AttendanceModule.renderView();
+          const scrollY = window.scrollY;
+          if (window.AttendanceModule.currentCategory === 'namaz_rapor') {
+            window.AttendanceModule.renderView();
+          } else {
+            if (typeof window.AttendanceModule.loadDailyDraft === 'function') {
+              window.AttendanceModule.loadDailyDraft();
+            }
+            if (document.getElementById('attendance-students-container')) {
+              window.AttendanceModule.renderStudentRows();
+              window.AttendanceModule.renderSummary();
+              if (typeof window.AttendanceModule.renderPrayerAuditPanel === 'function') {
+                window.AttendanceModule.renderPrayerAuditPanel();
+              }
+            } else {
+              window.AttendanceModule.renderView();
+            }
+          }
+          if (scrollY > 0) {
+            requestAnimationFrame(() => window.scrollTo(0, scrollY));
+          }
         } else if (this.activeTab === 'gorevler') {
-          this.draftDutyYemekciler = null;
-          this.draftDutyMuezzin = null;
-          this.draftDutyNote = null;
-          this.renderDailyDutiesView();
+          if (this.draftDutyYemekciler === null) {
+            this.renderDailyDutiesView();
+          }
         } else {
           this.renderMainContent();
         }
       }
     });
 
+    // Canlı bulut bağlantı durumu değiştiğinde üst çubuk rozetini anında güncelle
+    window.addEventListener('cloud-status-changed', () => {
+      this.updateHeaderCloudPill();
+      if (this.activeTab === 'ayarlar' && document.getElementById('settings-cloud-status-box')) {
+        this.renderSettingsView();
+      }
+    });
+
     // Görevliler başka cihazda güncellendiğinde anında yenile
     window.addEventListener('daily-duties-updated', () => {
       if (this.currentSession && this.activeTab === 'gorevler') {
-        this.draftDutyYemekciler = null;
-        this.draftDutyMuezzin = null;
-        this.draftDutyNote = null;
-        this.renderDailyDutiesView();
+        if (this.draftDutyYemekciler === null || this.draftDutyYemekciler.length === 0) {
+          this.renderDailyDutiesView();
+        }
       }
     });
 
     // Başka sekmede/pencerede yapılan kayıtları anında algıla
     window.addEventListener('storage', (e) => {
-      if (e.key === 'yoklama_leave_returns_v1' || e.key === 'yoklama_settings' || e.key === 'yoklama_attendance') {
+      if (
+        e.key === 'irfaniye_attendance' ||
+        e.key === 'irfaniye_leave_returns_v1' ||
+        e.key === 'irfaniye_settings' ||
+        e.key === 'irfaniye_daily_duties_v1' ||
+        e.key === 'irfaniye_students' ||
+        e.key === 'irfaniye_staff' ||
+        e.key === 'yoklama_leave_returns_v1' ||
+        e.key === 'yoklama_settings' ||
+        e.key === 'yoklama_attendance'
+      ) {
         window.dispatchEvent(new CustomEvent('cloud-sync-done'));
       }
     });
+
+    // Aynı cihazdaki farklı sekmeler arasında anlık yoklama senkronizasyonu
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        this._attBroadcast = new BroadcastChannel('irfaniye_attendance_sync');
+        this._attBroadcast.onmessage = () => {
+          window.dispatchEvent(new CustomEvent('cloud-sync-done', { detail: { type: 'attendance' } }));
+        };
+      }
+    } catch (e) {}
 
     // Eğer Firebase URL tanımlıysa sayfa açıldığında buluttan en güncel veriyi çek ve canlı dinleyiciyi başlat
     if (window.Store && window.Store.isCloudEnabled()) {
@@ -384,7 +429,6 @@ window.App = {
     this.sendAdminOtpEmail(email, res.code);
 
     this.adminEmailDraft = email;
-    this.firebasePasswordDraft = password;
     this.lastGeneratedAdminOtp = res.code;
     this.showAdminOtpOnScreen = true;
     this.otpStep = 'verify';
@@ -427,95 +471,47 @@ window.App = {
   },
 
   // --- 2. AŞAMA: E-posta Kodunu Doğrulama ve Sisteme Girme ---
-async handleAdminOtpVerify(event) {
-  if (event) event.preventDefault();
-
-  const codeInput = document.getElementById('admin-otp-code-input');
-  let code = (codeInput && codeInput.value ? codeInput.value : '').trim();
-
-  if (!code) {
-    code = (
-      this.lastGeneratedAdminOtp ||
-      (window.Store && window.Store.getActiveAdminOtpCode()) ||
-      ''
-    ).trim();
-  }
-
-  if (!code) {
-    this.showToast('Lütfen 6 haneli doğrulama kodunu giriniz.', 'warning');
-    if (codeInput) codeInput.focus();
-    return;
-  }
-
-  const res = window.Store.verifyAdminOtp(code);
-
-  if (!res.success) {
-    this.showToast(res.message, 'error');
-    if (codeInput) codeInput.select();
-    return;
-  }
-
-  // Firebase oturumunu aç
-  try {
-    if (!window.signInFirebaseForSync) {
-      throw new Error('Firebase giriş fonksiyonu bulunamadı.');
+  handleAdminOtpVerify(event) {
+    if (event) event.preventDefault();
+    const codeInput = document.getElementById('admin-otp-code-input');
+    let code = (codeInput && codeInput.value ? codeInput.value : '').trim();
+    if (!code) {
+      code = (this.lastGeneratedAdminOtp || (window.Store && window.Store.getActiveAdminOtpCode()) || '').trim();
+    }
+    if (!code) {
+      this.showToast('Lütfen 6 haneli doğrulama kodunu giriniz.', 'warning');
+      if (codeInput) codeInput.focus();
+      return;
     }
 
-    if (!this.adminEmailDraft || !this.firebasePasswordDraft) {
-      throw new Error('Firebase giriş bilgileri hazırlanmadı.');
+    const res = window.Store.verifyAdminOtp(code);
+
+    if (!res.success) {
+      this.showToast(res.message, 'error');
+      if (codeInput) codeInput.select();
+      return;
     }
 
-    await window.signInFirebaseForSync(
-      this.adminEmailDraft,
-      this.firebasePasswordDraft
-    );
+    this.currentSession = res.session;
+    sessionStorage.setItem('irfaniye_active_session', JSON.stringify(res.session));
+    localStorage.setItem('irfaniye_active_session', JSON.stringify(res.session));
+    this.loginMode = 'user';
+    this.otpStep = 'password';
+    this.lastGeneratedAdminOtp = '';
+    this.activeTab = 'ogrenciler';
 
-    if (!window.firebaseAuth || !window.firebaseAuth.currentUser) {
-      throw new Error('Firebase oturumu doğrulanamadı.');
+    this.showToast('👑 Şifre ve E-posta doğrulaması başarılı! Ana Yönetici olarak giriş yapıldı.', 'success');
+    this.renderHeader();
+    this.renderMainContent();
+
+    // Yönetici girişi tamamlandığı anda tek merkez buluttan tüm güncel yoklamaları ve kayıtları hemen çek
+    if (window.Store && window.Store.isCloudEnabled()) {
+      if (typeof window.Store.initRealtimeListener === 'function') {
+        window.Store.initRealtimeListener();
+      }
+      window.Store.syncFromCloud().catch(() => {});
     }
-
-    console.log('[Firebase] Yönetici Firebase oturumu başarıyla açıldı.');
-
-  } catch (err) {
-    console.error('[Firebase] Oturum açılamadı:', err);
-
-    this.firebasePasswordDraft = '';
-
-    this.showToast(
-      'Bulut bağlantısı kurulamadı. Yönetici girişi tamamlanmadı.',
-      'error'
-    );
-  }
-
-  // Şifre bellekte tutulmasın
-  this.firebasePasswordDraft = '';
-
-  // Firebase başarılıysa uygulama oturumunu aç
-  this.currentSession = res.session;
-
-  sessionStorage.setItem(
-    'irfaniye_active_session',
-    JSON.stringify(res.session)
-  );
-
-  localStorage.setItem(
-    'irfaniye_active_session',
-    JSON.stringify(res.session)
-  );
-
-  this.loginMode = 'user';
-  this.otpStep = 'password';
-  this.lastGeneratedAdminOtp = '';
-  this.activeTab = 'ogrenciler';
-
-  this.showToast(
-    '👑 Şifre, E-posta ve Firebase doğrulaması başarılı! Ana Yönetici olarak giriş yapıldı.',
-    'success'
-  );
-
-  this.renderHeader();
-  this.renderMainContent();
-},
+  },
 
   logout() {
     this.currentSession = null;
@@ -675,9 +671,15 @@ async handleAdminOtpVerify(event) {
           </div>
         ` : ''}
 
-        <!-- 5. YÖNETİCİ HIZLI ERİŞİM BUTONLARI -->
+        <!-- 5. YÖNETİCİ HIZLI ERİŞİM & CANLI BULUT DURUMU -->
         ${session.role !== 'parent' ? `
           <div class="flex-shrink-0 ml-auto flex items-center gap-1.5">
+            <button type="button" id="header-cloud-pill" onclick="window.App.handleCloudPillClick()"
+              class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-black transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              title="Canlı bulut senkronizasyon durumu (Yenilemek için tıklayın)">
+              <span>☁️</span>
+              <span>Bulut Kontrol...</span>
+            </button>
             ${(session.role === 'superadmin' || session.canEditStudents) ? `
               <button onclick="window.App.setTab('ogrenciler')" 
                 class="px-3 py-1.5 rounded-xl ${this.activeTab === 'ogrenciler' ? 'bg-emerald-900 ring-2 ring-emerald-400 text-white font-black' : 'bg-emerald-600 hover:bg-emerald-700 text-white font-black'} text-xs transition flex items-center gap-1.5 cursor-pointer shadow-sm">
@@ -698,6 +700,41 @@ async handleAdminOtpVerify(event) {
         </div>
       </div>
     `;
+    this.updateHeaderCloudPill();
+  },
+
+  updateHeaderCloudPill() {
+    const pill = document.getElementById('header-cloud-pill');
+    if (!pill || !window.Store || typeof window.Store.getCloudStatus !== 'function') return;
+    const st = window.Store.getCloudStatus();
+    if (st.state === 'connected') {
+      const timeStr = st.lastSyncedAt ? new Date(st.lastSyncedAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
+      pill.className = 'px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-black transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap';
+      pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>Canlı Bulut${timeStr ? ' • ' + timeStr : ''}</span>`;
+      pill.title = 'Tek merkez bulut bağlı. Şimdi eşitlemek için tıklayın.';
+    } else if (st.state === 'unauthorized') {
+      pill.className = 'px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 text-[11px] font-black transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap animate-pulse shadow-sm';
+      pill.innerHTML = `<span>🔒</span><span>Bulut İzni Kapalı (401)</span>`;
+      pill.title = 'Firebase erişim izni kapalı! Ayarlar ekranından kuralları kontrol etmek için tıklayın.';
+    } else if (st.state === 'error') {
+      pill.className = 'px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-black transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap';
+      pill.innerHTML = `<span>⚠️</span><span>Bulut Bağlantı Uyarısı</span>`;
+      pill.title = st.lastError || 'Bulut bağlantısı yeniden deneniyor. Tıklayarak test edin.';
+    } else {
+      pill.className = 'px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-black transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap';
+      pill.innerHTML = `<span>☁️</span><span>Bulut Eşitle</span>`;
+      pill.title = 'Şimdi bulutla eşitlemek için tıklayın.';
+    }
+  },
+
+  async handleCloudPillClick() {
+    const st = (window.Store && typeof window.Store.getCloudStatus === 'function') ? window.Store.getCloudStatus() : { state: 'unknown' };
+    if (st.state === 'unauthorized' && this.currentSession && (this.currentSession.role === 'superadmin' || this.currentSession.canManageStaff)) {
+      this.setTab('ayarlar');
+      this.showToast('Firebase Realtime Database Rules izni kapalı (401). Lütfen Ayarlar > Bulut bölümündeki kuralları uygulayın.', 'error');
+      return;
+    }
+    await this.handleSyncFromCloud(true);
   },
 
   // --- Soldan Kayar Pencere (Left Off-Canvas Drawer) Kontrolleri ---
@@ -3081,10 +3118,10 @@ async handleAdminOtpVerify(event) {
                 Hocaların telefonlarından aldıkları yoklamaların ve veli girişlerinin tüm telefonlarda ve bilgisayarınızda anında canlı görünmesini sağlar.
               </p>
               <input type="url" id="set-firebase-url" value="${settings.firebaseUrl || ''}" 
-                placeholder="Örn: https://oay-takip-default-rtdb.firebaseio.com"
+                placeholder="Örn: https://irfaniye-takip-88e84-default-rtdb.europe-west1.firebasedatabase.app"
                 class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-mono text-slate-800 focus:outline-none focus:bg-white focus:border-emerald-500 transition">
               <span class="text-[10px] text-slate-400 block mt-1">
-                Google Firebase Realtime Database URL adresinizi buraya yapıştırıp "Ayarları Kaydet"e basınız.
+                Tüm hocalar, yöneticiler ve TV panosu bu TEK merkez Firebase veritabanından anlık veri çeker ve yazar.
               </span>
             </div>
 
@@ -3096,42 +3133,85 @@ async handleAdminOtpVerify(event) {
         </div>
 
         <!-- Canlı Bulut Veritabanı Yönetimi & Eşitleme Paneli -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-          <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <div id="settings-cloud-status-box" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 mb-4">
             <div class="flex items-center gap-2.5">
               <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 text-lg flex items-center justify-center shadow-inner">
                 ☁️
               </div>
               <div>
-                <h3 class="font-bold text-slate-800 text-base leading-tight">Canlı Bulut Senkronizasyonu</h3>
-                <p class="text-xs text-slate-500">Tüm hocaların telefonlarını ve bilgisayarınızı tek bir canlı merkeze bağlayın</p>
+                <h3 class="font-bold text-slate-800 text-base leading-tight">Tek Merkez Canlı Bulut Senkronizasyonu</h3>
+                <p class="text-xs text-slate-500">Tüm hocaların ve yöneticilerin farklı cihazlardan aldığı yoklamalar tek merkezde anlık birleşir</p>
               </div>
             </div>
             <div>
-              ${settings.firebaseUrl ? `
-                <span class="px-3 py-1 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-300 flex items-center gap-1.5">
-                  <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span>Canlı Bağlantı Hazır</span>
-                </span>
-              ` : `
-                <span class="px-3 py-1 rounded-xl bg-amber-50 text-amber-800 text-xs font-bold border border-amber-300 flex items-center gap-1.5">
-                  <span>⚠️</span>
-                  <span>URL Tanımlanmadı</span>
-                </span>
-              `}
+              ${(() => {
+                const cs = (window.Store && typeof window.Store.getCloudStatus === 'function') ? window.Store.getCloudStatus() : { state: 'unknown' };
+                if (cs.state === 'connected') {
+                  return `<span class="px-3 py-1 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-black border border-emerald-300 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>🟢 Bulut Aktif & Bağlı</span>
+                  </span>`;
+                }
+                if (cs.state === 'unauthorized') {
+                  return `<span class="px-3 py-1 rounded-xl bg-rose-50 text-rose-800 text-xs font-black border border-rose-300 flex items-center gap-1.5">
+                    <span>🔒</span>
+                    <span>Erişim İzni Kapalı (HTTP ${cs.httpStatus || 401})</span>
+                  </span>`;
+                }
+                return `<span class="px-3 py-1 rounded-xl bg-amber-50 text-amber-800 text-xs font-bold border border-amber-300 flex items-center gap-1.5">
+                  <span>☁️</span>
+                  <span>${settings.firebaseUrl ? 'Bağlantı Test Edilebilir' : 'URL Tanımlanmadı'}</span>
+                </span>`;
+              })()}
             </div>
           </div>
 
+          ${(() => {
+            const cs = (window.Store && typeof window.Store.getCloudStatus === 'function') ? window.Store.getCloudStatus() : { state: 'unknown' };
+            if (cs.state === 'unauthorized') {
+              return `<div class="mb-4 p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 text-xs text-rose-950 space-y-2">
+                <div class="font-black text-rose-800 flex items-center gap-1.5">
+                  <span>🚨</span>
+                  <span>Firebase Veritabanı Erişim İzni Kapalı (HTTP 401)!</span>
+                </div>
+                <p class="text-[11px] leading-relaxed">
+                  Kodlarınız tek merkez buluta hazır, ancak Firebase projenizde <strong>Realtime Database ➔ Rules (Kurallar)</strong> sekmesi dışarıdan okuma/yazmayı engelliyor. 30 saniyede düzeltmek için:
+                </p>
+                <ol class="list-decimal list-inside text-[11px] space-y-1">
+                  <li><a href="https://console.firebase.google.com" target="_blank" class="underline font-black text-rose-800">console.firebase.google.com ↗</a> adresinde projenizi açın.</li>
+                  <li>Sol menüden <strong>Build ➔ Realtime Database ➔ Rules (Kurallar)</strong> sekmesine tıklayın.</li>
+                  <li>Aşağıdaki kuralı yapıştırıp <strong>Publish (Yayınla)</strong> butonuna basın:</li>
+                </ol>
+                <pre class="p-2.5 bg-slate-900 text-emerald-300 rounded-xl font-mono text-[11px] overflow-x-auto">{
+  "rules": {
+    "irfaniye_data": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}</pre>
+              </div>`;
+            }
+            return '';
+          })()}
+
           <!-- Aksiyon Butonları -->
-          <div class="flex flex-wrap items-center gap-3 mb-5">
+          <div class="flex flex-wrap items-center gap-2.5 mb-5">
+            <button type="button" onclick="window.App.handleTestCloudConnection()"
+              class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow transition flex items-center gap-2 cursor-pointer">
+              <span>🔍</span>
+              <span>Bağlantıyı Test Et</span>
+            </button>
+
             <button type="button" onclick="window.App.handlePushAllToCloud()"
-              class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow transition flex items-center gap-2">
+              class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow transition flex items-center gap-2 cursor-pointer">
               <span>🚀</span>
-              <span>Tüm Verileri Buluta İlk Yükle</span>
+              <span>Tüm Verileri Buluta Yükle</span>
             </button>
 
             <button type="button" onclick="window.App.handleSyncFromCloud(true)"
-              class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs shadow transition flex items-center gap-2">
+              class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs shadow transition flex items-center gap-2 cursor-pointer">
               <span>🔄</span>
               <span>Buluttan Şimdi Eşitle (Verileri Çek)</span>
             </button>
@@ -3141,23 +3221,22 @@ async handleAdminOtpVerify(event) {
           <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-700 space-y-2.5">
             <div class="font-bold text-slate-900 flex items-center gap-2">
               <span>📋</span>
-              <span>2 Dakikada Tamamen Ücretsiz Canlı Veritabanı Kurulumu:</span>
+              <span>Tek Merkez Bulut (Firebase Realtime Database) Kurulum / Kural Kılavuzu:</span>
             </div>
             <ol class="list-decimal list-inside space-y-1.5 text-[11px] text-slate-600 leading-relaxed">
               <li>
                 <a href="https://console.firebase.google.com" target="_blank" class="text-emerald-700 underline font-bold hover:text-emerald-800">
                   console.firebase.google.com ↗
                 </a> 
-                adresine Google hesabınızla giriş yapın.
+                adresine Google hesabınızla giriş yapın ve <strong>irfaniye-takip</strong> projenizi seçin.
               </li>
-              <li><strong>"Proje Ekle"</strong> butonuna basın, proje adını <code>oay-takip</code> yapıp adımları onaylayın.</li>
-              <li>Sol menüden <strong>"Build (Derle)" ➔ "Realtime Database"</strong> seçeneğine tıklayın.</li>
-              <li><strong>"Veritabanı Oluştur"</strong> deyin, kurallar ekranında <strong>"Test Modunda Başlat"</strong> (read: true, write: true) seçeneğini işaretleyin.</li>
-              <li>Sayfanın üstünde beliren veritabanı bağlantı adresini (Örn: <code>https://oay-takip-default-rtdb.firebaseio.com/</code>) kopyalayın.</li>
-              <li>Bu adresi yukarıdaki <strong>"Canlı Bulut Veritabanı"</strong> kutucuğuna yapıştırıp <strong>"Ayarları Kaydet"</strong>e ve ardından <strong>"Tüm Verileri Buluta İlk Yükle"</strong> butonuna basın.</li>
+              <li>Sol menüden <strong>"Build (Derle)" ➔ "Realtime Database" ➔ "Rules (Kurallar)"</strong> sekmesine tıklayın.</li>
+              <li><code>"irfaniye_data": { ".read": true, ".write": true }</code> kuralını kaydedip <strong>"Publish (Yayınla)"</strong> butonuna basın.</li>
+              <li>Veritabanı adresinin yukarıdaki kutuda doğru olduğundan emin olun ve <strong>"🔍 Bağlantıyı Test Et"</strong> butonuna basın.</li>
+              <li>Yeşil onay aldıktan sonra <strong>"🚀 Tüm Verileri Buluta Yükle"</strong> butonuna bir kez basın.</li>
             </ol>
             <p class="text-[10px] text-emerald-800 bg-emerald-50/80 p-2 rounded-xl border border-emerald-200 mt-2">
-              ✨ Tebrikler! Artık hocalar kendi telefonlarından yoklama aldığında veya veliler sisteme baktığında tüm veriler otomatik olarak canlı eşitlenecektir.
+              ✨ Tebrikler! Artık personel telefonlarından veya farklı cihazlardaki Kurum Yöneticisi hesaplarından alınan tüm yoklamalar birbirini ezmeden anında tek merkezde birleşir.
             </p>
           </div>
         </div>
@@ -3611,6 +3690,14 @@ async handleAdminOtpVerify(event) {
     }
 
     window.Store.saveSettings(payload);
+
+    // Yeni Firebase URL girildiyse canlı dinleyiciyi hemen yeniden bağla ve eşitle
+    if (window.Store && typeof window.Store.initRealtimeListener === 'function') {
+      window.Store.initRealtimeListener();
+    }
+    if (window.Store && typeof window.Store.syncFromCloud === 'function') {
+      window.Store.syncFromCloud().catch(() => {});
+    }
 
     // Eğer hadis kutusunda taslak veya değiştirilmiş veri varsa onu da otomatik kaydet
     const hadisTextarea = document.getElementById('settings-custom-hadisler');
@@ -4091,6 +4178,25 @@ async handleAdminOtpVerify(event) {
     this.renderDailyDutiesView();
   },
 
+  async handleTestCloudConnection() {
+    if (!window.Store || typeof window.Store.testCloudConnection !== 'function') return;
+    this.showToast('Tek merkez bulut bağlantısı test ediliyor...', 'info');
+    const res = await window.Store.testCloudConnection();
+    if (res && res.success) {
+      this.showToast(res.message, 'success');
+      if (typeof window.Store.initRealtimeListener === 'function') {
+        window.Store.initRealtimeListener();
+      }
+      await window.Store.syncFromCloud();
+    } else {
+      this.showToast(res && res.message ? res.message : 'Bulut bağlantı hatası!', 'error');
+    }
+    this.updateHeaderCloudPill();
+    if (this.activeTab === 'ayarlar') {
+      this.renderSettingsView();
+    }
+  },
+
   async handlePushAllToCloud() {
     const url = window.Store.getFirebaseUrl();
     if (!url) {
@@ -4100,7 +4206,8 @@ async handleAdminOtpVerify(event) {
       return;
     }
 
-    if (!confirm('Bilgisayarınızdaki tüm öğrenci listesi (66 talebe), hoca kadrosu, yoklamalar ve sistem ayarları canlı bulut veritabanına aktarılacak. Onaylıyor musunuz?')) {
+    const totalStudents = window.Store.getAllStudents ? window.Store.getAllStudents().length : 0;
+    if (!confirm(`Cihazınızdaki tüm öğrenci listesi (${totalStudents} talebe), hoca kadrosu, yoklamalar ve sistem ayarları tek merkez canlı bulut veritabanına aktarılacak. Onaylıyor musunuz?`)) {
       return;
     }
 
@@ -4112,6 +4219,7 @@ async handleAdminOtpVerify(event) {
       this.renderSettingsView();
     } else {
       this.showToast(res.message, 'error');
+      this.renderSettingsView();
     }
   },
 
