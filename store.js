@@ -65,7 +65,7 @@ const DEFAULT_SETTINGS = {
   adminEmail: 'selimbozkurt111@gmail.com', // Ana yöneticinin doğrulama maili alacağı adres
   adminPassword: '123', // Ana Kurum Yöneticisi özel giriş şifresi (Personelden bağımsız)
   academicYear: '2026-2027',
-  firebaseUrl: firebaseUrl: 'https://irfaniye-takip-88e84-default-rtdb.europe-west1.firebasedatabase.app', // Canlı Bulut Veritabanı URL
+  firebaseUrl: 'https://oay-takip-default-rtdb.firebaseio.com', // Canlı Bulut Veritabanı URL
   yatakReminderEnabled: true, // Otomatik yatak kontrolü hatırlatıcısı
   yatakReminderStartTime: '08:30', // Başlangıç saati (sabah 08:30)
   yatakReminderIntervalMins: 30, // Kontrol edilmedikçe her 30 dakikada bir tekrar
@@ -746,7 +746,7 @@ class DataStore {
       }
 
       if (!settings.firebaseUrl || !settings.firebaseUrl.trim()) {
-        settings.firebaseUrl = settings.firebaseUrl = 'https://irfaniye-takip-88e84-default-rtdb.europe-west1.firebasedatabase.app';
+        settings.firebaseUrl = 'https://oay-takip-default-rtdb.firebaseio.com';
       }
 
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
@@ -792,50 +792,20 @@ class DataStore {
 
   // Buluta Asenkron Arka Plan Gönderimi
   async syncToCloud(endpoint, data) {
-  const baseUrl = this.getFirebaseUrl();
-  if (!baseUrl) return false;
-
-  let authToken = '';
-
-  try {
-    if (window.firebaseAuth && window.firebaseAuth.currentUser) {
-      authToken = await window.firebaseAuth.currentUser.getIdToken();
-    }
-  } catch (err) {
-    console.warn('[CloudSync] Firebase oturum anahtarı alınamadı:', err);
-  }
-
-  if (!authToken) {
-    console.warn('[CloudSync] Firebase oturumu yok. Buluta veri gönderilmedi.');
-    return false;
-  }
-
-  try {
-    const cleanEndpoint = (endpoint || '').replace(/^\/+/, '');
-
-    const res = await fetch(
-      `${baseUrl}/${cleanEndpoint}.json?auth=${encodeURIComponent(authToken)}`,
-      {
+    const baseUrl = this.getFirebaseUrl();
+    if (!baseUrl) return false;
+    try {
+      const res = await fetch(`${baseUrl}/${endpoint}.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
-      }
-    );
-
-    if (!res.ok) {
-      console.warn(
-        `[CloudSync] ${cleanEndpoint} Firebase kayıt hatası:`,
-        res.status,
-        await res.text()
-      );
+      });
+      return res.ok;
+    } catch (err) {
+      console.warn(`[CloudSync] ${endpoint} gönderilemedi (çevrimdışı):`, err);
+      return false;
     }
-
-    return res.ok;
-  } catch (err) {
-    console.warn(`[CloudSync] ${endpoint} gönderilemedi:`, err);
-    return false;
   }
-}
 
   // Tüm Veritabanını Tek Tıkla Buluta İlk Yükleme
   async pushAllToCloud() {
