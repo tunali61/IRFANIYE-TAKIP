@@ -1,0 +1,135 @@
+{
+  "rules": {
+    "irfaniye_v2": {
+      "kurulum": {
+        ".read": true,
+        ".write": "auth != null && !data.exists() && newData.val() === true && newData.parent().child('users/' + auth.uid + '/role').val() === 'admin'"
+      },
+      "users": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (auth != null && auth.uid === $uid && !root.child('irfaniye_v2/kurulum').exists() && newData.parent().parent().child('kurulum').val() === true && newData.child('role').val() === 'admin')",
+          "role": {
+            ".validate": "newData.val() === 'admin' || newData.val() === 'staff' || newData.val() === 'parent'"
+          }
+        }
+      },
+      "logins": {
+        "$key": {
+          ".read": true,
+          ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')"
+        }
+      },
+      "settings": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'parent')",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')"
+      },
+      "staffNames": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'parent')",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')"
+      },
+      "hadisler": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true)",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')"
+      },
+      "duties": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true)",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || ((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/gorevler').val() === true)"
+      },
+      "staff": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')",
+        "$id": {
+          ".read": "auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() === $id"
+        }
+      },
+      "parents": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')",
+        "$id": {
+          ".read": "auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'parent' && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/parentId').val() === $id"
+        }
+      },
+      "staffStudents": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')",
+        "$id": {
+          ".read": "auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() === $id"
+        }
+      },
+      "students": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || ((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all')",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')",
+        "$sid": {
+          ".read": "((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true)) || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'parent' && root.child('irfaniye_v2/' + 'parents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/parentId').val() + '/students/' + $sid).val() === true)"
+        }
+      },
+      "contacts": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || ((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all')",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')",
+        "$sid": {
+          ".read": "((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true))"
+        }
+      },
+      "attendance": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')",
+        "$sid": {
+          ".read": "((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true)) || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'parent' && root.child('irfaniye_v2/' + 'parents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/parentId').val() + '/students/' + $sid).val() === true)",
+          "$date": {
+            "$slot": {
+              ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true)) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/yoklama').val() === true)"
+            }
+          }
+        }
+      },
+      "taken": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'parent')",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || ((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/yoklama').val() === true)"
+      },
+      "records": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || ((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all')",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin')",
+        "$sid": {
+          ".read": "((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true)) || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'parent' && root.child('irfaniye_v2/' + 'parents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/parentId').val() + '/students/' + $sid).val() === true)",
+          "courseScores": {
+            ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true)) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/akademi').val() === true)"
+          },
+          "tests": {
+            ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true)) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/akademi').val() === true)"
+          },
+          "exams": {
+            ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true)) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/akademi').val() === true)"
+          },
+          "reviews": {
+            ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true)) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/akademi').val() === true)"
+          },
+          "leaveReturns": {
+            ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true)) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/izin').val() === true)"
+          },
+          "waivers": {
+            ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true)) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/izin').val() === true)"
+          },
+          "checkouts": {
+            ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true)) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/izin').val() === true)"
+          },
+          "quran": {
+            ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true)) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/kuran').val() === true)"
+          },
+          "bonus": {
+            ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && (root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/scope').val() === 'all' || root.child('irfaniye_v2/' + 'staffStudents/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/' + $sid).val() === true)) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/siralama').val() === true)"
+          }
+        }
+      },
+      "tests": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'parent')",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || ((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/akademi').val() === true)"
+      },
+      "exams": {
+        ".read": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) || (auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'parent')",
+        ".write": "(auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'admin') || ((auth != null && root.child('irfaniye_v2/' + 'users/' + auth.uid + '/role').val() === 'staff' && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/active').val() === true) && root.child('irfaniye_v2/' + 'staff/' + root.child('irfaniye_v2/' + 'users/' + auth.uid + '/staffId').val() + '/permissions/akademi').val() === true)"
+      }
+    }
+  }
+}

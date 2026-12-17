@@ -1,68 +1,68 @@
-﻿# Öğrenci Yoklama & Performans Takip Sistemi
+# İrfaniye Akademi Öğrenci Takip Sistemi
 
-Öğretmen ve okul/kurs personelinin öğrencilerin yoklamasını alabildiği, kılık-kıyafet ve namaz durumlarını özel kodlarla işaretleyebildiği, performans notlarını girebildiği; velilerin ise kendilerine ait **Aile Kodu** ile sadece kendi çocuklarını (kardeşler dahil) salt-okunur olarak görüntüleyebildiği modern bir web uygulamasıdır.
+Yoklama, izin, Kur'an ve akademik takip ile veli paneli. Vue 3, Vite, Tailwind CSS 4, Pinia ve Firebase Realtime Database kullanır; Vercel'de yayınlanır.
 
----
+## Geliştirme
 
-## 🚀 Hızlı Başlangıç
+```bash
+npm install
+npm run dev      # TEST Firebase projesine bağlanır
+npm test         # iş kuralları
+npm run build    # dist/
+```
 
-Harici hiçbir program veya kütüphane (Node.js, Python vb.) kurmanıza gerek yoktur!
+## Firebase ayarları
 
-1. **Doğrudan Açma:**  
-   Klasör içindeki `index.html` dosyasına çift tıklayarak istediğiniz tarayıcıda (Google Chrome, Microsoft Edge, Firefox vb.) hemen açabilirsiniz.
+| Dosya | Proje | Ne zaman |
+| --- | --- | --- |
+| `.env.development` | Test (`irfaniye-40454`) | `npm run dev` |
+| `.env.production` | Canlı (`irfaniye-takip-88e84`) | `npm run build` ve Vercel |
 
-2. **Yerel Ağda / WiFi Üzerinde Paylaşma:**  
-   `start_app.ps1` dosyasına sağ tıklayıp **"PowerShell ile Çalıştır"** diyerek yerel bir sunucu başlatabilir, aynı WiFi ağına bağlı cep telefonları veya tabletlerden `http://[BILGISAYAR_IP_ADRESINIZ]:8080` adresiyle erişebilirsiniz.
+Canlı projede `firebase/database.rules.json` yayınlanmadan yeni sürümde giriş yapılamaz. Kurallar yayınlanınca eski site veriye erişemez; ikisi aynı anda değiştirilmelidir.
 
----
+## Giriş
 
-## 👥 Roller ve Güvenlik
+Personel `/login` adresinden e-postayla, veli `/veli/login` adresinden e-posta veya cep telefonuyla girer. İki yol da aynı hesaba ve şifreye açılır. Hesapları yönetici, Personel ve Veliler ekranlarından açar; unutulan şifre yerine oradan yenisi verilir.
 
-### 1. 🔒 Personel / Yönetici Modu (Tam Yetki)
-- **Varsayılan PIN:** `1234` *(Ayarlar sekmesinden dilediğiniz zaman değiştirebilirsiniz)*
-- **Yetkiler:**
-  - Günlük yoklama alma ve güncelleme
-  - Öğrenci ekleme, düzenleme, silme ve kardeş öğrenci tanımlama
-  - Ders bazlı performans notları, puanları ve öğretmen görüşü girme
-  - Veri yedekleme (JSON indir) ve geri yükleme
+Yeni bir Firebase projesinde sırayla:
 
-### 2. 👨‍👩‍👧 Veli Portalı (Salt-Okunur / Değişiklik Yapılamaz)
-- Veliler (Anne ve Baba) kendilerine verilen **Ortak Aile Kodu** ile sisteme giriş yapar.
-- **Kardeş Desteği:** Aynı aile koduna sahip olan tüm kardeşler üst sekmelerde listelenir. Veli tek tıkla çocuklar arasında geçiş yapabilir.
-- **Görüntülenen Bilgiler:**
-  - Günlük yoklama ve durum geçmişi (Hangi gün takkesiz, namazda yok, geç vb.)
-  - Kursa devam yüzdesi ve 7 durumun sayısal istatistiği
-  - Performans karnesi, yıldızlar, öğretmen geri bildirim notları ve başarı rozetleri
-  - **Karne / Rapor Yazdır:** Veliler dilediklerinde temiz bir karne çıktısı veya PDF alabilirler.
+1. Authentication > Sign-in method > Email/Password seçeneğini açın.
+2. `firebase/database.rules.json` içeriğini Realtime Database > Rules bölümüne yapıştırıp yayınlayın.
+3. Hemen `/login` adresini açıp ilk yönetici hesabını oluşturun. Kurulum ekranı ilk açana aittir ve bir kez çalışır.
 
----
+Kurallar `firebase/build-rules.js` dosyasından `npm run rules` ile üretilir; JSON'u elle değiştirmeyin.
 
-## 🏷️ Özel Yoklama Durum Kodları ve Renkleri
+## Roller
 
-| Kod | Durum | Renk | Açıklama |
-|---|---|---|---|
-| **V** | Var / Geldi | Yeşil | Kursta ve dersinde hazır bulundu |
-| **T** | Takkesiz | Mor | Kursta mevcut fakat takkesi yok |
-| **Y** | Namazda Yok | Koyu Kırmızı / Bordo | Kursta var fakat namaza katılmadı |
-| **G** | Geç Kaldı | Sarı / Amber | Ders veya etüte geç geldi |
-| **E** | Eşofmanlı | Mavi / İndigo | Kıyafet kuralına uymadı, eşofmanlı geldi |
-| **K** | Kursta Yok | Kırmızı | Kursta yok / Tamamen devamsız |
-| **İ** | İzinli / Raporlu | Turkuaz | Mazeretli / İzinli |
+| Rol | Gördüğü |
+| --- | --- |
+| Yönetici | Her şey; öğrenci, veli, personel ve ayar yönetimi |
+| Personel | Yalnızca verilen yetkilerin ekranları; kendi öğrencileri veya tümü |
+| Veli | Ayrı panel (`/veli`), yalnızca kendisine bağlı öğrenciler |
 
----
+Yetkiler hem arayüzde hem veritabanı kurallarında uygulanır.
 
-## 👨‍👩‍👧‍👦 Hazır Örnek Aile Kodları (Test İçin)
+## Klasörler
 
-Uygulama ilk açıldığında doğrudan test edebilmeniz için zengin demo verilerle gelir:
+- `src/lib`: iş kuralları (devam, telafi, net, puan); arayüzden bağımsız, testleri `tests/` içinde
+- `src/services`: Firebase bağlantısı, veritabanı ve giriş
+- `src/stores`: oturum, veri, bildirimler
+- `src/views`, `src/components`: ekranlar ve ortak parçalar
 
-- **`YILMAZ2026`**: Ahmet Yılmaz (8-A) ve Ali Yılmaz (5-B) — **2 Kardeş**
-- **`DEMIR2026`**: Bilal Demir (7-A) ve Ömer Faruk Demir (6-A) — **2 Kardeş**
-- **`CAN2026`**: Yusuf Can Kaya (8-A) — Tek Çocuk
-- **`YILDIZ2026`**: Hamza Yıldız (5-B) — Tek Çocuk
+## Veritabanı
 
----
+Tüm veriler `irfaniye_v2` kökü altındadır; eski sistemin `irfaniye_data` düğümüne dokunulmaz.
 
-## 💾 Veri Güvenliği ve Yedekleme
+| Yol | İçerik |
+| --- | --- |
+| `settings`, `hadisler`, `duties/{tarih}` | Kurum ayarları, pano içeriği |
+| `users/{uid}` | Giriş hesabının rolü ve bağlı olduğu personel veya veli |
+| `logins/{özet}` | E-posta veya telefonun özeti ve ait olduğu hesap |
+| `staffStudents`, `contacts` | Öğrenci ve veli kayıtlarından türetilir; personelin kendi öğrencilerine erişimi için |
+| `staff/{id}`, `staffNames/{id}` | Personel ve yetkileri; velilerin gördüğü ad listesi |
+| `students/{id}`, `parents/{id}` | Öğrenciler; veliler ve bağlı öğrencileri |
+| `attendance/{öğrenci}/{tarih}/{vakit}`, `taken/{tarih}/{vakit}` | Yoklama; yoklamayı kimin aldığı |
+| `records/{öğrenci}` | Notlar, izin, af, Kur'an, test, deneme, değerlendirme |
+| `tests/{id}`, `exams/{id}` | Test ve deneme tanımları |
 
-- Girilen tüm öğrenci kayıtları, yoklamalar ve performans değerlendirmeleri bilgisayarınızın tarayıcı hafızasında (LocalStorage) güvenle saklanır.
-- **Ayarlar** sekmesinden tek tıkla **"Yedek Dosyası İndir (JSON)"** diyerek tüm sistemi yedekleyebilir; başka bir bilgisayara aktarmak istediğinizde **"Yedekten Geri Yükle"** butonunu kullanabilirsiniz.
+Öğrenciye ait her şey öğrenci kimliği altında durur; böylece kurallar veliyi kendi öğrencisiyle sınırlayabilir.

@@ -1,0 +1,12 @@
+{
+  "name": "İrfaniye Akademi",
+  "short_name": "İrfaniye",
+  "description": "Öğrenci takip sistemi",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#064e3b",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

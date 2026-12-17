@@ -1,0 +1,34 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@layer base {
+  body { @apply bg-slate-50 text-slate-800 antialiased; }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-emerald-600; }
+}
+
+@layer components {
+  .card { @apply relative rounded-xl border border-slate-200 bg-white; }
+  .btn, .btn-primary, .btn-ghost, .btn-danger { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-50; }
+  .btn-primary { @apply bg-emerald-700 text-white hover:bg-emerald-800; }
+  .btn-ghost { @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-100; }
+  .btn-danger { @apply bg-red-600 text-white hover:bg-red-700; }
+  .btn-icon { @apply inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40; }
+  .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600; }
+  .label { @apply mb-1 block text-sm font-medium text-slate-700; }
+  .hint { @apply text-xs text-slate-500; }
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply border-b border-slate-200 px-3 py-2.5 text-xs font-medium whitespace-nowrap text-slate-500; }
+  .table td { @apply border-b border-slate-100 px-3 py-2.5; }
+  .table tbody tr:last-child td { @apply border-b-0; }
+  .num { @apply text-right tabular-nums; }
+}
+
+@media print {
+  @page { margin: 12mm; }
+  body { background: white; }
+  .no-print { display: none !important; }
+}
